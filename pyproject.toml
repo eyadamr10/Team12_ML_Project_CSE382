@@ -1,0 +1,18 @@
+[project]
+name = "team12-city-hotel"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "joblib>=1.4,<2",
+    "matplotlib>=3.9,<4",
+    "numpy>=2,<3",
+    "pandas>=2.2,<3",
+    "rich>=13,<16",
+    "scikit-learn>=1.6,<1.8",
+    "scipy>=1.14,<2",
+    "threadpoolctl>=3.5,<4",
+    "typer>=0.15,<1",
+]
+
+[project.optional-dependencies]
+gui = ["pyside6-essentials>=6.8,<7"]
