@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.linear_model import Ridge
 from sklearn.svm import SVR
 
 from src.config import SEED
@@ -11,6 +12,10 @@ def regression_fit_rows(indices):
         return indices
     generator = np.random.default_rng(SEED)
     return np.sort(generator.choice(indices, size=REGRESSION_FIT_LIMIT, replace=False))
+
+
+def ridge_model():
+    return Ridge(), {"alpha": [0.01, 1.0, 100.0, 1000.0]}
 
 
 def svr_model():
