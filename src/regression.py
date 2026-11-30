@@ -1,6 +1,7 @@
 import numpy as np
 from sklearn.linear_model import Ridge
 from sklearn.svm import SVR
+from sklearn.tree import DecisionTreeRegressor
 
 from src.config import SEED
 
@@ -16,6 +17,13 @@ def regression_fit_rows(indices):
 
 def ridge_model():
     return Ridge(), {"alpha": [0.01, 1.0, 100.0, 1000.0]}
+
+
+def decision_tree_model():
+    return (
+        DecisionTreeRegressor(random_state=SEED),
+        {"max_depth": [8, 16, None], "min_samples_leaf": [5, 25]},
+    )
 
 
 def svr_model():
