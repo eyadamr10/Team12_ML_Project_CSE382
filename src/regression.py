@@ -31,3 +31,11 @@ def svr_model():
         SVR(kernel="rbf", cache_size=512),
         {"C": [10.0, 50.0], "epsilon": [2.0, 5.0]},
     )
+
+
+def regression_models():
+    return {
+        "ridge": ridge_model(),
+        "decision_tree": decision_tree_model(),
+        "svr": svr_model(),
+    }
