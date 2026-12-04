@@ -1,16 +1,33 @@
 from time import perf_counter
 
 import numpy as np
-from sklearn.cluster import KMeans
+from scipy.cluster.hierarchy import dendrogram, linkage
+from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.metrics import davies_bouldin_score, silhouette_score
 
 from src.config import SEED
+from src.exploration import plt
+from src.preprocessing import BOOKING_NUMERIC
+from src.storage import write_comparison, write_json
+
+SEGMENT_CATEGORICAL = ("MarketSegment",)
+SEGMENT_FEATURES = BOOKING_NUMERIC + SEGMENT_CATEGORICAL
+HIERARCHY_ROWS = 3_500
+SCORE_ROWS = 2_000
+MIN_SEGMENT_SHARE = 0.02
 
 
 def kmeans_model():
     return (
         KMeans, {"n_clusters": 3, "n_init": 10, "random_state": SEED},
         {"n_clusters": [2, 3, 4, 5, 6]},
+    )
+
+
+def agglomerative_model():
+    return (
+        AgglomerativeClustering, {"n_clusters": 3, "linkage": "ward"},
+        {"n_clusters": [2, 3, 4, 5, 6], "linkage": ["ward", "average"]},
     )
 
 
