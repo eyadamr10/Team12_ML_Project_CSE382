@@ -3,11 +3,14 @@ from time import perf_counter
 import numpy as np
 from scipy.cluster.hierarchy import dendrogram, linkage
 from sklearn.cluster import AgglomerativeClustering, KMeans
-from sklearn.metrics import davies_bouldin_score, silhouette_score
+from sklearn.decomposition import PCA
+from sklearn.metrics import davies_bouldin_score, pairwise_distances, silhouette_score
+from sklearn.mixture import GaussianMixture
+from sklearn.model_selection import ParameterGrid
 
 from src.config import SEED
 from src.exploration import plt
-from src.preprocessing import BOOKING_NUMERIC
+from src.preprocessing import BOOKING_NUMERIC, make_preprocessor
 from src.storage import write_comparison, write_json
 
 SEGMENT_CATEGORICAL = ("MarketSegment",)
@@ -29,6 +32,22 @@ def agglomerative_model():
         AgglomerativeClustering, {"n_clusters": 3, "linkage": "ward"},
         {"n_clusters": [2, 3, 4, 5, 6], "linkage": ["ward", "average"]},
     )
+
+
+def gmm_model():
+    return (
+        GaussianMixture,
+        {"n_components": 3, "covariance_type": "diag", "reg_covar": 0.001, "random_state": SEED},
+        {"n_components": [2, 3, 4, 5, 6], "reg_covar": [0.001, 0.05]},
+    )
+
+
+def cluster_models():
+    return {
+        "kmeans": kmeans_model(),
+        "agglomerative": agglomerative_model(),
+        "gmm": gmm_model(),
+    }
 
 
 def cluster_run(factory, params, fit_data, scoring_data, distances):
