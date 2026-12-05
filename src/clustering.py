@@ -11,7 +11,7 @@ from sklearn.model_selection import ParameterGrid
 from src.config import SEED
 from src.exploration import plt
 from src.preprocessing import BOOKING_NUMERIC, make_preprocessor
-from src.storage import write_comparison, write_json
+from src.storage import save_pipeline, write_comparison, write_json
 
 SEGMENT_CATEGORICAL = ("MarketSegment",)
 SEGMENT_FEATURES = BOOKING_NUMERIC + SEGMENT_CATEGORICAL
@@ -118,3 +118,31 @@ def search_algorithm(name, factory, defaults, space, fit_data, scoring_data, dis
     )
     search = {"space": space, "best_params": best["params"], "candidates": [run[2] for run in trials]}
     return baseline[2], best, estimator, labels, search
+
+
+def save_cluster_outputs(name, profiles, preprocessor, pca, estimator, fit_bookings, labels, output, artifacts):
+    profiles.to_csv(output / f"{name}_profiles.csv")
+    save_pipeline(artifacts / f"cluster_{name}.joblib", {
+        "preprocess": preprocessor, "pca": pca, "estimator": estimator,
+        "feature_names": SEGMENT_FEATURES, "fit_row_indices": fit_bookings.index.to_numpy(),
+        "fit_labels": labels,
+    })
+
+
+def plot_projection_panel(axis, coordinates, labels, name, best):
+    axis.scatter(
+        coordinates[:, 0], coordinates[:, 1], c=labels[:SCORE_ROWS],
+        cmap="tab10", s=9, alpha=.55, linewidths=0,
+    )
+    axis.set(title=f"{name} ({best['clusters']} clusters)", xlabel="PC1", ylabel="PC2")
+
+
+def plot_dendrogram(fit_data, best, output):
+    tree, ax = plt.subplots(figsize=(9, 4), layout="constrained")
+    dendrogram(
+        linkage(fit_data, method=best["params"]["linkage"]),
+        truncate_mode="lastp", p=24, leaf_rotation=45, ax=ax,
+    )
+    ax.set(title="Agglomerative clustering dendrogram", xlabel="Branch or booking count", ylabel="Distance")
+    tree.savefig(output / "dendrogram.png", dpi=150)
+    plt.close(tree)
