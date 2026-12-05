@@ -80,3 +80,41 @@ def cluster_profiles(bookings, labels):
         values = groups.get_group(label)["MarketSegment"].fillna("(missing)")
         profiles.loc[label, "top_market_segment_share"] = values.eq(market).mean()
     return profiles
+
+
+def prepare_segments(data):
+    bookings = data.loc[:, list(SEGMENT_FEATURES)].sample(frac=1, random_state=SEED)
+    preprocessor = make_preprocessor(BOOKING_NUMERIC, SEGMENT_CATEGORICAL)
+    prepared = preprocessor.fit_transform(bookings)
+    scoring_data = prepared[:SCORE_ROWS]
+    distances = pairwise_distances(scoring_data)
+    np.fill_diagonal(distances, 0)
+
+    pca = PCA(n_components=2, svd_solver="full").fit(prepared)
+    coordinates = pca.transform(scoring_data)
+    return bookings, preprocessor, prepared, scoring_data, distances, pca, coordinates
+
+
+def search_algorithm(name, factory, defaults, space, fit_data, scoring_data, distances):
+    baseline = cluster_run(factory, defaults, fit_data, scoring_data, distances)
+
+    trials = []
+    for params in ParameterGrid(space):
+        configuration = defaults | params
+        run = baseline if configuration == defaults else cluster_run(
+            factory, configuration, fit_data, scoring_data, distances
+        )
+        trials.append(run)
+
+    candidates = [
+        run for run in trials
+        if run[2]["silhouette"] is not None
+        and run[2]["smallest_scoring_cluster_share"] >= MIN_SEGMENT_SHARE
+    ]
+    if not candidates:
+        raise ValueError(f"No {name} configuration meets the minimum scoring cluster share.")
+    estimator, labels, best = max(
+        candidates, key=lambda run: (run[2]["silhouette"], -run[2]["davies_bouldin"])
+    )
+    search = {"space": space, "best_params": best["params"], "candidates": [run[2] for run in trials]}
+    return baseline[2], best, estimator, labels, search
