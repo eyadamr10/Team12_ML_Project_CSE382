@@ -146,3 +146,48 @@ def plot_dendrogram(fit_data, best, output):
     ax.set(title="Agglomerative clustering dendrogram", xlabel="Branch or booking count", ylabel="Distance")
     tree.savefig(output / "dendrogram.png", dpi=150)
     plt.close(tree)
+
+
+def write_cluster_report(figure, pca, scoring_data, rows, searches, output):
+    report = {
+        "features": list(SEGMENT_FEATURES),
+        "preprocessing": "numeric median + standard scale; categorical missing token + one-hot",
+        "scoring_rows": len(scoring_data),
+        "criterion": "maximize silhouette; break ties with lower Davies–Bouldin",
+        "minimum_scoring_cluster_share": MIN_SEGMENT_SHARE,
+        "runs": rows,
+        "searches": searches,
+    }
+    ratios = pca.explained_variance_ratio_
+    report["pca_explained_variance_ratio"] = ratios.tolist()
+    figure.suptitle(f"Cluster comparison in the same PCA projection ({ratios.sum():.1%} of variance)")
+    figure.savefig(output / "cluster_projection.png", dpi=150)
+    plt.close(figure)
+    write_comparison(output / "comparison.csv", rows)
+    write_json(output / "comparison.json", report)
+    return report
+
+
+def run_clustering(data, output, artifacts):
+    output.mkdir(parents=True, exist_ok=True)
+    bookings, preprocessor, prepared, scoring_data, distances, pca, coordinates = prepare_segments(data)
+    models = cluster_models()
+    figure, axes = plt.subplots(1, len(models), figsize=(13, 4), layout="constrained")
+
+    rows, searches = [], {}
+    for index, (name, (factory, defaults, space)) in enumerate(models.items()):
+        fit_data = prepared[:HIERARCHY_ROWS] if name == "agglomerative" else prepared
+        baseline, best, estimator, labels, searches[name] = search_algorithm(
+            name, factory, defaults, space, fit_data, scoring_data, distances
+        )
+        rows.append({"algorithm": name, "stage": "baseline", **baseline})
+        rows.append({"algorithm": name, "stage": "optimized", **best})
+
+        fit_bookings = bookings.iloc[:len(fit_data)]
+        profiles = cluster_profiles(fit_bookings, labels)
+        save_cluster_outputs(name, profiles, preprocessor, pca, estimator, fit_bookings, labels, output, artifacts)
+        plot_projection_panel(axes[index], coordinates, labels, name, best)
+        if name == "agglomerative":
+            plot_dendrogram(fit_data, best, output)
+
+    return write_cluster_report(figure, pca, scoring_data, rows, searches, output)
