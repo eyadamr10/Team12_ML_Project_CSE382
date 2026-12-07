@@ -51,3 +51,48 @@ def baseline_run(name, estimator, x_dev, y_dev, folds, task):
     pipeline = make_model(estimator)
     scores, seconds = validate(pipeline, x_dev, y_dev, folds, task)
     return describe_run(name, "baseline", "original", pipeline, scores, seconds), pipeline
+
+
+def tune_model(name, pipeline, space, x_dev, y_dev, folds, task, metric):
+    grid = GridSearchCV(
+        pipeline, {f"estimator__{param}": values for param, values in space.items()},
+        cv=folds, scoring=SCORING[task], refit=False, error_score="raise",
+    )
+    started = perf_counter()
+    grid.fit(x_dev, y_dev)
+    results = grid.cv_results_
+    best = int(results[f"mean_test_{metric}"].argmax())
+    tuned = clone(pipeline).set_params(**results["params"][best])
+    scores = cv_metrics(results, task, best)
+    run = (
+        describe_run(name, "tuned", "original", tuned, scores, float(results["mean_fit_time"][best])),
+        tuned,
+    )
+    search = {
+        "space": space,
+        "best_params": tuned.named_steps["estimator"].get_params(),
+        "best_cv_score": scores[metric]["mean"],
+        "search_seconds": perf_counter() - started,
+        "candidates": [
+            {
+                "params": {key.removeprefix("estimator__"): value for key, value in params.items()},
+                "cv": cv_metrics(results, task, index),
+                "mean_fold_fit_seconds": float(results["mean_fit_time"][index]),
+            }
+            for index, params in enumerate(results["params"])
+        ],
+    }
+    return run, search
+
+
+def reduction_runs(runs, x_dev, y_dev, folds, task):
+    reduced = []
+    for name, representation, reducer in reduction_experiments(task):
+        estimator = next(
+            pipeline.named_steps["estimator"] for row, pipeline in runs
+            if row["model"] == name and row["stage"] == "tuned"
+        )
+        pipeline = make_model(estimator, reducer)
+        scores, seconds = validate(pipeline, x_dev, y_dev, folds, task)
+        reduced.append((describe_run(name, "tuned", representation, pipeline, scores, seconds), pipeline))
+    return reduced
