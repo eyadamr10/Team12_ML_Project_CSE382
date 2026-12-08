@@ -1,14 +1,17 @@
 from time import perf_counter
 
+import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_validate
 from sklearn.pipeline import Pipeline
 
-from src.config import SEED
-from src.evaluation import SCORING, cv_metrics
+from src.classification import classification_models
+from src.config import SEED, TARGETS
+from src.evaluation import SCORING, SELECTION_METRIC, cv_metrics
 from src.preprocessing import BOOKING_FEATURES, make_preprocessor
 from src.reduction import reduction_experiments
+from src.regression import regression_fit_rows, regression_models
 
 
 def split_bookings(data):
@@ -96,3 +99,8 @@ def reduction_runs(runs, x_dev, y_dev, folds, task):
         scores, seconds = validate(pipeline, x_dev, y_dev, folds, task)
         reduced.append((describe_run(name, "tuned", representation, pipeline, scores, seconds), pipeline))
     return reduced
+
+
+def select_model(runs, task, metric):
+    direction = -1 if task == "regression" else 1
+    return max(runs, key=lambda item: direction * item[0]["cv"][metric]["mean"])
