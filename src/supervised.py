@@ -8,10 +8,12 @@ from sklearn.pipeline import Pipeline
 
 from src.classification import classification_models
 from src.config import SEED, TARGETS
-from src.evaluation import SCORING, SELECTION_METRIC, cv_metrics
+from src.evaluation import SCORING, SELECTION_METRIC, cv_metrics, test_metrics
 from src.preprocessing import BOOKING_FEATURES, make_preprocessor
-from src.reduction import reduction_experiments
+from src.reduction import reduction_details, reduction_experiments
 from src.regression import regression_fit_rows, regression_models
+from src.storage import save_pipeline, write_comparison, write_json
+from src.supervised_figures import plot_evaluation
 
 
 def split_bookings(data):
@@ -104,3 +106,39 @@ def reduction_runs(runs, x_dev, y_dev, folds, task):
 def select_model(runs, task, metric):
     direction = -1 if task == "regression" else 1
     return max(runs, key=lambda item: direction * item[0]["cv"][metric]["mean"])
+
+
+def evaluate_holdout(runs, x_fit, y_fit, x_test, y_test, task, artifacts):
+    for row, pipeline in runs:
+        started = perf_counter()
+        pipeline.fit(x_fit, y_fit)
+        row["development_fit_seconds"] = perf_counter() - started
+        row["reduction"] = reduction_details(pipeline, row["representation"])
+        row["test"] = test_metrics(pipeline, x_test, y_test, task)
+        if row["representation"] != "original":
+            name = f"{task}_{row['model']}_{row['representation']}.joblib"
+            save_pipeline(artifacts / name, pipeline)
+
+
+def write_supervised_report(data, task, split, folds, refit_rows, metric, runs, searches, selected, selected_pipeline,
+                            x_test, y_test, output, artifacts):
+    _, development, test, _ = split
+    output.mkdir(parents=True, exist_ok=True)
+    report = {
+        "task": task, "features": list(BOOKING_FEATURES),
+        "development_rows": len(development), "held_out_rows": len(test),
+        "development_cancellation_rate": float(data["IsCanceled"].iloc[development].mean()),
+        "cv_validation_rows": [len(validation) for _, validation in folds],
+        "cv_fit_rows": [len(fit) for fit, _ in folds],
+        "development_refit_rows": len(refit_rows),
+        "selection_metric": metric, "runs": [row for row, _ in runs],
+    }
+    report["selected"] = selected
+    report["held_out_cancellation_rate"] = float(data["IsCanceled"].iloc[test].mean())
+    save_pipeline(artifacts / f"{task}.joblib", {"pipeline": selected_pipeline, "result": selected})
+    plot_evaluation(selected_pipeline, x_test, y_test, task, output / "holdout.png")
+    write_json(output / "tuning.json", {"metric": metric, "models": searches})
+
+    write_comparison(output / "comparison.csv", report["runs"])
+    write_json(output / "comparison.json", report)
+    return report
