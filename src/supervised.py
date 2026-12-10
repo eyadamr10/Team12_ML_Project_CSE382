@@ -142,3 +142,33 @@ def write_supervised_report(data, task, split, folds, refit_rows, metric, runs, 
     write_comparison(output / "comparison.csv", report["runs"])
     write_json(output / "comparison.json", report)
     return report
+
+
+def run_supervised(data, task, output, artifacts):
+    split = split_bookings(data)
+    features, development, test, folds = split
+    target = data[TARGETS[task]]
+    x_dev, y_dev = features.iloc[development], target.iloc[development]
+    models = regression_models() if task == "regression" else classification_models()
+    refit_rows = np.arange(len(development))
+    if task == "regression":
+        folds = [(regression_fit_rows(fit), validation) for fit, validation in folds]
+        refit_rows = regression_fit_rows(refit_rows)
+
+    metric = SELECTION_METRIC[task]
+    runs, searches = [], {}
+    for name, (estimator, space) in models.items():
+        baseline, pipeline = baseline_run(name, estimator, x_dev, y_dev, folds, task)
+        runs.append((baseline, pipeline))
+        tuned, searches[name] = tune_model(name, pipeline, space, x_dev, y_dev, folds, task, metric)
+        runs.append(tuned)
+    runs.extend(reduction_runs(runs, x_dev, y_dev, folds, task))
+
+    selected, selected_pipeline = select_model(runs, task, metric)
+    x_test, y_test = features.iloc[test], target.iloc[test]
+    x_fit, y_fit = x_dev.iloc[refit_rows], y_dev.iloc[refit_rows]
+    evaluate_holdout(runs, x_fit, y_fit, x_test, y_test, task, artifacts)
+    return write_supervised_report(
+        data, task, split, folds, refit_rows, metric, runs, searches, selected, selected_pipeline,
+        x_test, y_test, output, artifacts,
+    )
