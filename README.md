@@ -3,9 +3,7 @@
 The Typer CLI and optional PySide6 desktop app explore H2, compare forecasting and segmentation models, and run live ADR and cancellation predictions from fitted pipelines.
 
 - [GitHub repository](https://github.com/eyadamr10/Team12_ML_Project_CSE382)
-- Milestone 1 SHA recorded in the original README: `4de721a`
-- Base commit of this working copy: `c73484d7ed80b99f97b953b1414aafa820387eb1`
-- Submitted Milestone 2 SHA: '4a863ccb031e98a4c8e4c405c5fd026e8a0c52b1'
+- Submitted Milestone 2 SHA: `4a863ccb031e98a4c8e4c405c5fd026e8a0c52b1`
 
 ## Setup and reproduction
 
